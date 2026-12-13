@@ -614,6 +614,307 @@ END;
 implicity --
 select * from emp where salary > -- top 10--
 
+select * from employee
+order by EMP_ID desc
 
 --procedure create replace, employee find out salary dept id 20 , Update table first for 20 dept id -- 
+insert into employee values (110, 'john', 30000, 20);
+insert into employee values (111, 'sanjana', 25000, 20);
+commit;
+
+create or replace procedure dept_sal
+
+IS
+Cursor c_sal IS
+select emp_id, emp_name, Salary, dept_id
+from employee
+where dept_id =20;
+    V_emp_id employee.emp_id%TYPE;
+    V_name   employee.emp_name%TYPE;
+    V_salary employee.salary%TYPE;
+    V_dept_id employee.dept_id%type;
+begin
+open c_sal;
+loop
+fetch c_sal INTO
+V_emp_id,
+V_name,
+V_salary,
+V_dept_id;
+EXIT WHEN c_sal%NOTFOUND;
+dbms_output.put_line ('emp Id: ' || V_emp_id||' Name: ' || V_name ||' Salary: ' || V_salary ||' Dept ID: ' || V_dept_id);
+end loop;
+close c_sal;
+end;
+/
+
+set serveroutput on
+exec dept_sal
+
+--function--
+create or replace function get_bonus
+return number
+IS 
+begin
+return 5000;
+end;
+
+select  get_bonus ( ) from dual;
+
+create or replace function get_square
+(V_number in Number)
+return number
+IS
+begin
+return V_number*V_number;
+end;
+
+select get_square(9) from dual;
+
+--annual emp salary --
+create or replace function annual_salary 
+(
+P_monthly_salary in Number,
+P_bonus in Number )
+return number
+IS
+Begin
+return 
+(P_monthly_salary*12)+P_bonus;
+end;
+
+select annual_salary (20000,5000) from dual;
+
+create or replace function check_bonus
+(
+P_salary in Number)
+return Varchar2
+IS
+begin
+if
+P_salary >=50000 then
+return ' Eligible';
+else
+return 'Not Eligible';
+end if;
+end;
+
+select check_bonus (49000) from dual;
+
+select * from employee;
+
+-- salary employee --
+
+create or replace function get_emp_salary
+(
+P_emp_id in Number)
+return number
+IS
+V_salary number;
+begin
+select salary into V_salary from employee
+where emp_id = P_emp_id;
+return V_salary;
+end;
+
+exception 
+when no_data_found then 
+return 0;
+when too_many_rows then
+return -1;
+
+select emp_id, emp_name, get_emp_salary (emp_id) from employee;
+
+
+--
+create or replace function salary_grade 
+(
+V_salary in Number)
+return varchar2
+IS
+begin
+return 
+case
+when V_salary >=64000 then
+'A'
+when V_salary>=40000 then
+'B'
+when V_salary>=30000 then
+'C'
+else
+'D'
+end;
+end;
+
+select * from employee;
+
+select emp_name, salary,salary_grade(salary)as grade from Employee;
+
+create or replace function get_emp_name
+(
+P_emp_id in number)
+return varchar2
+IS
+V_name varchar2 (101);
+begin
+select emp_name into V_name from employee
+where emp_id =P_emp_id;
+return V_name;
+exception
+when no_data_found then
+return 'employee not found';
+when others then
+raise_application_error(-2001,'error retiever employee' || sqlerrm);
+end;
+
+select get_emp_name(102) from dual;
+
+create or replace function get_dept_salary
+(
+P_dept in varchar2)
+return number
+IS
+cursor c_emp is
+select salary from employee
+where dept_id=P_dept;
+V_total number:= 0;
+begin
+for rec in c_emp 
+loop
+V_total:=V_total+rec.salary;
+end loop;
+return V_total;
+end;
+
+select get_dept_salary (30) from dual;
+select * from employee;
+
+--108625--
+
+create or replace function get_tax
+(
+P_salary in number)
+return number
+IS
+begin
+return P_salary*0.30;
+end;
+
+select get_tax(5000) from dual;
+
+select emp_name, salary, get_tax(salary)as tax from employee;
+
+create or replace function calc_bonus
+(
+V_salary in number,
+V_dept in varchar2)
+return number
+IS
+V_bonus number;
+begin
+if
+V_dept=10 then 
+V_bonus:=V_salary*0.15;
+elsif
+V_dept=20 then 
+V_bonus:=V_salary*0.20;
+else
+V_bonus:=V_salary*0.05;
+end if; 
+return V_bonus;
+end;
+
+select emp_name, dept_id, salary ,calc_bonus(salary,dept_id)as bonus from employee;
+
+
+create or replace function get_table_rowcount
+(
+p_table_name in varchar2)
+return number
+authid current_user 
+IS
+V_count number;
+V_table_name varchar2(100);
+V_sql varchar2(200);
+begin
+V_table_name:=
+DBMS_assert.sql_object_name(
+P_table_name);
+V_sql:='select count (*) from ' || V_table_name;
+execute immediate V_sql into V_count;
+return V_count;
+exception 
+when others then 
+raise_application_error (-2002, 'unable to retrive the table count'|| sqlerrm);
+end;
+
+select get_table_rowcount ('shalini.employee') from dual;
+
+
+select get_table_rowcount ('suddu.emp') from dual;
+
+--employee summary--
+create or replace function get_dept_emp
+(P_dept in varchar2
+)
+return 
+sys_refcursor
+IS
+V_cursor sys_refcursor;
+begin
+open V_cursor for 
+select emp_id, emp_name, salary, dept_id from employee
+where dept_id=P_dept 
+order by salary desc;
+return V_cursor;
+end;
+
+set serveroutput on
+declare V_cursor sys_refcursor;
+V_emp_id number;
+V_emp_name varchar2(100);
+V_salary number(10);
+V_dept_id varchar2(20);
+begin
+V_cursor:=get_dept_emp(10);
+loop 
+fetch
+V_cursor into V_emp_id, V_emp_name, V_salary, V_dept_id;
+exit when V_cursor%notfound;
+dbms_output.put_line(V_emp_id || ' ' || V_emp_name || '  ' || V_salary);
+end loop;
+close V_cursor;
+end;
+
+--rank , dense rank --
+
+
+
+CREATE TABLE employees (
+    emp_id NUMBER PRIMARY KEY,
+    emp_name VARCHAR2(50),
+    department VARCHAR2(30),
+    salary NUMBER
+);
+INSERT INTO employees VALUES (101, 'Rahul', 'IT', 90000);
+INSERT INTO employees VALUES (102, 'Amit', 'IT', 80000);
+INSERT INTO employees VALUES (103, 'Priya', 'IT', 80000);
+INSERT INTO employees VALUES (104, 'Neha', 'IT', 70000);
+INSERT INTO employees VALUES (105, 'Vikas', 'IT', 60000);
+INSERT INTO employees VALUES (106, 'Karan', 'IT', 60000);
+
+INSERT INTO employees VALUES (107, 'Sashi', 'IT', 60000);
+INSERT INTO employees VALUES (108, 'sagar', 'IT', 40000);
+COMMIT;
+
+select * from employees;
+
+select emp_id, Emp_name, salary , Rank () over (order by salary desc) as  salary_rank from employees;
+
+select emp_id, Emp_name, salary , dense_Rank () over (order by salary desc) as  salary_rank from employees;
+
+select emp_id, Emp_name, salary , row_number () over (order by salary desc) as  salary_rank from employees;
+
+
+
 
